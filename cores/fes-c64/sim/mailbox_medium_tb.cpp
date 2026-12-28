@@ -26,12 +26,13 @@ int main(int argc,char** argv){try{
  RotatingDisk expected(argv[2]),replacement(argv[4]);
  Vmailbox_medium_top top;
  top.clk=0;top.reset=1;top.ref_ce=0;top.gpo=0;top.drive_pins=4;top.drive_ddr=7;
- uint64_t cycles=0,compared=0,fluxes=0,hidden=0,requests=0;
+ uint64_t cycles=0,compared=0,fluxes=0,hidden=0,requests=0,deferred=0;
  unsigned phase=0,worst_build=0;bool toggle=false,released=false;
  auto tick=[&](){
   phase+=16000000;top.ref_ce=phase>=52224000;
   if(top.ref_ce)phase-=52224000;top.clk=0;top.eval();
   if(!top.reset){
+   deferred+=top.snapshot_deferred;
    check(top.halftrack==expected.halftrack,"head changed across mailbox lifecycle");
    check(top.rotation==expected.rotation,"spindle angle changed across mailbox lifecycle");
    bool want=top.cache_ready&&expected.flux(top.ref_ce,top.drive_pins&4);
@@ -51,7 +52,11 @@ int main(int argc,char** argv){try{
  auto gp=[&](unsigned op,unsigned index,unsigned value,bool error=false){
   toggle=!toggle;top.gpo=(toggle?0x80000000u:0)|(op<<24)|(index<<16)|value;
   unsigned wait=0;while(bool(top.gpi&0x00800000u)!=toggle){check(++wait<20,"mailbox acknowledgement timeout");tick();}
-  check(bool(top.gpi&0x00400000u)==error,"unexpected mailbox error flag");++requests;return top.gpi&65535u;
+  if(bool(top.gpi&0x00400000u)!=error){
+   std::fprintf(stderr,"mailbox op=%u index=%u value=%u reply=%08x\n",op,index,value,top.gpi);
+   throw std::runtime_error("unexpected mailbox error flag");
+  }
+  ++requests;return top.gpi&65535u;
  };
  auto build=[&](){
   unsigned start=cycles;while(!top.cache_ready){tick();check(cycles-start<50000,"track rebuild timeout");}
@@ -81,10 +86,47 @@ int main(int argc,char** argv){try{
   }
   check(top.unit0_state==2&&!top.cache_ready,"upload became visible before CRC commit");
  };
+ top.busy=0;top.changed=0;
+ check(gp(1,16,0)==0x0800,"writable D64 capability");
  gp(2,0,1);released=true;
  begin(first);upload(first);gp(9,0,0);
  check(top.unit0_state==3&&top.unit0_size==first.size(),"valid CRC commit failed");
  build();revolution();std::puts("initial CRC commit: complete track18 flux passed");
+
+ check(gp(12,1,0)==5 && gp(12,2,0)==1 && gp(12,3,0)==0,"wrong D64 layout");
+ top.busy=1;
+ gp(6,0,first.size()&65535,true);
+ gp(10,0,0,true);
+ check(gp(12,0,0)==9,"wrong busy flags");
+ top.busy=0;top.changed=1;tick();top.changed=0;
+ check(gp(12,0,0)==3,"sector did not mark dirty");
+ gp(13,0,0);
+ check(top.frozen && gp(12,0,0)==7,"freeze");
+ gp(10,0,0,true);
+ gp(14,0,0);gp(14,1,0);gp(14,2,512);
+ check(gp(15,0,0)==(first[0]|unsigned(first[1])<<8),"first snapshot word");
+ gp(15,2,0,true); // a lost word interrupts the first snapshot
+ gp(13,0,1);
+ check(!top.frozen && gp(12,0,0)==3,"failed save lost dirty state");
+ gp(13,0,0);
+ // Rebuild track 19 on the same RAM port as the snapshot. The independent
+ // G64 reference below must still match every edge of the resulting track.
+ step(1);step(1);
+ check(!top.cache_ready&&top.halftrack==38,"seek did not invalidate track");
+ for(unsigned pos=0;pos<first.size();pos+=512){
+  const unsigned length=std::min<unsigned>(first.size()-pos,512);
+  gp(14,0,pos&65535);gp(14,1,pos>>16);gp(14,2,length);
+  for(unsigned i=0;i<length;i+=2)
+   check(gp(15,i/2,0)==(first[pos+i]|unsigned(first[pos+i+1])<<8),"snapshot mismatch");
+ }
+ check(deferred>0&&top.cache_ready,"snapshot never competed with track rebuild");
+ revolution();
+ step(-1);step(-1);build();
+ std::printf("Snapshot yielded to %llu track reads\n",(unsigned long long)deferred);
+ gp(13,0,2);
+ check(gp(12,0,0)==5,"saved state lost freeze or retained dirty");
+ gp(13,0,1);check(!top.frozen,"could not resume");
+ std::puts("D64 busy, freeze, full snapshot and resume passed with a running spindle");
 
  begin(second,true);upload(second);
  check(gp(9,0,0,true)==3,"bad CRC did not return InvalidArgument");

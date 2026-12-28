@@ -134,6 +134,7 @@ class BuildFesC64Tests(unittest.TestCase):
         self.assertEqual(route[route.index("--qsf") + 1], "build/fes-c64-oss/socket.qsf")
         self.assertEqual(route[route.index("--seed") + 1], "4")
         self.assertEqual(route[route.index("--router") + 1], "gpu")
+        self.assertNotIn("--timing-allow-fail", route)
         with self.assertRaises(BuildError):
             producer.build_commands(ROOT, ROOT / "elsewhere", "0" * 32,
                                     {"yosys": Path("/y"), "nextpnr-mistral": Path("/n")})
@@ -201,6 +202,18 @@ class BuildFesC64Tests(unittest.TestCase):
         self.assertEqual(evidence["boundary_route_through_cells"], 1)
         self.assertIn("scripts/coleco_expansion.py", producer.PINNED_INPUTS)
         buffer = anchor + "$ROUTETHRU"
+        with self.assertRaisesRegex(BuildError, "unsupported boundary route-through compiler pin"):
+            producer.validate_routed_shell(design, nextpnr_commit="0" * 40)
+        # A legal private input on an ordinary ALM can still violate the
+        # frozen socket. Reject both the alternate pin and the wrong half.
+        for pin in ("E0", "F1"):
+            bad = json.loads(json.dumps(design))
+            attrs = bad["modules"]["top"]["cells"][buffer]["attributes"]
+            mapping = json.loads(bytes.fromhex(attrs["FES_PINMAP_V1"]))
+            mapping["pins"]["A"][1] = pin
+            attrs["FES_PINMAP_V1"] = json.dumps(mapping).encode().hex()
+            with self.assertRaisesRegex(BuildError, "boundary route-through pin map changed"):
+                producer.validate_routed_shell(bad)
         for mutate in (
                 lambda c: c[buffer].update(type="MISTRAL_ALUT2"),
                 lambda c: c[buffer]["attributes"].update(NEXTPNR_BEL="MISTRAL_COMB.24.4.55"),
@@ -272,6 +285,7 @@ class BuildFesC64Tests(unittest.TestCase):
         self.assertEqual(interfaces, {
             "fes.video.fixed-720p60": True, "fes.keyboard.hid": True, "fes.gamepad.ports": True,
             "fes.audio.pcm-s16-stereo-48k": True, "fes.media.c64-disk": True,
+            "fes.media.c64-disk-write": True, "fes.media.c64-tape": True,
             "fes.expansion.c64-bus": False,
             "fes.memory.hps-ddr": True, "fes.video.session-display": True,
             "fes.fabric.video.display-plane": True,
@@ -280,22 +294,92 @@ class BuildFesC64Tests(unittest.TestCase):
         self.assertEqual(manifest["rom"]["role"], "firmware")
         self.assertEqual(manifest["rom"]["source_size"], 36864)
 
-    def test_session_display_requires_read_only_boot_ddr_layout(self) -> None:
+    def _ddr_ports(self) -> dict:
         from scripts import fes_de10nano_evidence as board
         ports = {name: [str((value >> bit) & 1) for bit in range(board.HPS_DDR_CFG_PORTS[name][1])]
                  for name, value in board.hps_ddr_layout(ROOT).items()}
         ports.update({name: ["0"] for name in board.HPS_DDR_COMMAND_INPUTS})
         ports["cmd_data_0"] = [42, "0"] + ["0"] * 58
+        ports["cmd_data_1"] = [43, 44] + ["0"] * 58
+        ports["cmd_valid_0"] = [42]
+        ports["cmd_valid_1"] = [45]
+        ports["wr_valid_2"] = [44]
+        return ports
+
+    def test_read_only_display_and_dedicated_tape_port(self) -> None:
+        ports = self._ddr_ports()
         good = {"modules": {"top": {"cells": {"display.memory.f2sdram": {
             "type": "cyclonev_hps_interface_fpga2sdram", "connections": ports}}}}}
         self.assertTrue(producer._session_display_evidence(good, "fixture", ROOT)["read_only"])
-        for port, bits in (("wr_valid_0", [42]), ("cmd_valid_1", [42]),
+        for port, bits in (("wr_valid_0", [42]), ("cmd_valid_2", [42]),
+                           ("cmd_valid_0", ["0"]), ("cmd_valid_1", [42]),
+                           ("cmd_valid_1", ["0"]), ("wr_valid_2", [42]),
+                           ("cmd_data_1", ["0", 44] + ["0"] * 58),
                            ("cmd_data_0", [42, "1"] + ["0"] * 58),
                            ("cfg_port_width", ["x"] * 12)):
             changed = json.loads(json.dumps(good))
             changed["modules"]["top"]["cells"]["display.memory.f2sdram"]["connections"][port] = bits
             with self.subTest(port=port), self.assertRaises(BuildError):
                 producer._session_display_evidence(changed, "fixture", ROOT)
+
+    def test_routed_hps_pins_prove_the_same_display_and_tape_wiring(self) -> None:
+        # A folded scalar is empty. A bus keeps a new private placeholder
+        # per folded position, even on a bus with no live bits at all.
+        ports, pins = {}, {}
+        for port, values in self._ddr_ports().items():
+            ports[port] = []
+            for index, bit in enumerate(values):
+                pin = port if len(values) == 1 else f"{port}[{index}]"
+                if type(bit) is int:
+                    pins[pin] = [0, pin]
+                    ports[port].append(bit)
+                else:
+                    pins[pin] = [1 + int(bit), pin]
+                    if len(values) > 1:
+                        ports[port].append(1000 + len(pins))
+        attrs = {"NEXTPNR_BEL": "cyclonev_hps_interface_fpga2sdram.52.53.0"}
+        memory = {"type": "cyclonev_hps_interface_fpga2sdram", "connections": ports,
+                  "port_directions": dict.fromkeys(ports, "input"), "attributes": attrs}
+        cells = {"memory": memory}
+        for net in (42, 43, 44, 45):
+            cells[str(net)] = {"type": "MISTRAL_ALUT4", "port_directions": {"Q": "output"},
+                               "connections": {"Q": [net]}}
+        graph = {"modules": {"top": {"cells": cells}}}
+
+        def verify():
+            decoded = producer._routed_ddr_graph(graph)
+            return producer._session_display_evidence(decoded, "routed", ROOT)
+
+        with self.assertRaises(producer.BuildError):
+            verify()
+        for data in ("not-hex", "ff", "7b7d", json.dumps({"count": 0, "pins": pins}).encode().hex()):
+            attrs["FES_PINMAP_V1"] = data
+            with self.subTest(data=data[:16]), self.assertRaises(producer.BuildError):
+                verify()
+        for pin, state in (("cfg_port_width[1]", 1), ("cfg_port_width[0]", 2),
+                           ("cfg_port_width[7]", 0), ("cmd_data_0[1]", 2),
+                           ("cmd_valid_2", 2), ("wr_valid_3", 0), ("wr_valid_2", 1),
+                           ("cmd_data_1[0]", 3), ("cmd_data_1[1]", True)):
+            bad = {**pins, pin: [state, pin]}
+            attrs["FES_PINMAP_V1"] = json.dumps({"count": len(bad), "pins": bad}).encode().hex()
+            with self.subTest(pin=pin), self.assertRaises(producer.BuildError):
+                verify()
+        attrs["FES_PINMAP_V1"] = json.dumps({"count": len(pins), "pins": pins}).encode().hex()
+        self.assertEqual(verify()["tape_port"], 1)
+        self.assertEqual(ports["cmd_valid_2"], [])
+        with patch.dict(attrs, NEXTPNR_BEL="elsewhere"), self.assertRaises(producer.BuildError):
+            verify()
+        for port, bits in (("cmd_valid_2", [42]), ("cmd_valid_1", [99]),
+                           ("cmd_valid_0", [43]), ("cmd_valid_1", [44]),
+                           ("cmd_data_0", [42, 44] + ports["cmd_data_0"][2:]),
+                           ("cfg_port_width", [99] * 12), ("cfg_port_width", []),
+                           ("wr_valid_2", [43])):
+            with self.subTest(port=port), patch.dict(ports, {port: bits}), self.assertRaises(producer.BuildError):
+                verify()
+        with patch.dict(cells, duplicate=cells["44"]), self.assertRaises(producer.BuildError):
+            verify()
+        with patch.dict(cells["44"], type="MISTRAL_CONST"), self.assertRaises(producer.BuildError):
+            verify()
 
     def test_only_three_unsigned_plane_products_are_allowed(self) -> None:
         good = {f"display.product{i}": {"type": "MISTRAL_MUL9X9",
