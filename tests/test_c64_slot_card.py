@@ -118,6 +118,17 @@ class C64SlotCardTests(unittest.TestCase):
         pins = json.loads(bytes.fromhex(pll["attributes"]["FES_PINMAP_V1"]).decode())["pins"]
         self.assertNotIn("outclk[0]", pins)
 
+    def test_scaffold_removes_only_the_selected_request_route_anchors(self) -> None:
+        source = frozen_shell()
+        cells = source["modules"]["top"]["cells"]
+        cells["slot2.request_route_ff_0$ROUTETHRU"] = {"type": "MISTRAL_BUF"}
+        socket1 = json.loads(card.prepare_scaffold(json.dumps(source).encode(), 1))["modules"]["top"]["cells"]
+        self.assertIn("slot2.request_route_ff_0", socket1)
+        self.assertIn("slot2.request_route_ff_0$ROUTETHRU", socket1)
+        socket2 = json.loads(card.prepare_scaffold(json.dumps(source).encode(), 2))["modules"]["top"]["cells"]
+        self.assertFalse([n for n in socket2 if n.startswith("slot2.request_route_ff_")])
+        self.assertEqual(socket2["plug_addr_ff_0"]["attributes"]["NEXTPNR_BEL"], "MISTRAL_FF.24.21.2")
+
     def test_scaffold_rejects_moved_boundaries_and_unknown_slots(self) -> None:
         moved = frozen_shell()
         moved["modules"]["top"]["cells"]["slot2.plug_response_ff_3"]["attributes"]["NEXTPNR_BEL"] = \

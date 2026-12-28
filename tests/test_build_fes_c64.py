@@ -139,6 +139,19 @@ class BuildFesC64Tests(unittest.TestCase):
             producer.build_commands(ROOT, ROOT / "elsewhere", "0" * 32,
                                     {"yosys": Path("/y"), "nextpnr-mistral": Path("/n")})
 
+    def test_request_route_anchors_have_unique_sites_and_connections(self) -> None:
+        slot = c64_slots.SOCKETS[1]
+        anchors = c64_slots.request_route_anchor_bels(slot)
+        self.assertEqual(len(anchors), c64_slots.REQUEST_BITS)
+        self.assertEqual(len(set(anchors)), len(anchors))
+        self.assertFalse(set(anchors) & set(c64_slots.clock_anchor_bels(slot)))
+        self.assertEqual(c64_slots.request_route_anchor_bels(c64_slots.SOCKETS[0]), [])
+        design = self._routed()
+        producer.validate_routed_shell(design)
+        design["modules"]["top"]["cells"]["slot2.request_route_ff_0"]["connections"]["DATAIN"] = [999999]
+        with self.assertRaisesRegex(BuildError, "slot request route anchor is disconnected"):
+            producer.validate_routed_shell(design)
+
     def test_socket_qsf_names_every_region_once(self) -> None:
         base = (ROOT / producer.QSF).read_text()
         qsf = producer.socket_qsf(base)
@@ -157,6 +170,11 @@ class BuildFesC64Tests(unittest.TestCase):
                     "type": "MISTRAL_FF", "attributes": {"NEXTPNR_BEL": bel},
                     "connections": {"CLK": [1], "DATAIN": [1000 + i], "Q": [2000 + i]},
                     "port_directions": {"CLK": "input", "DATAIN": "input", "Q": "output"}}
+        for socket in c64_slots.SOCKETS:
+            for bit, _bel in enumerate(c64_slots.request_route_anchor_bels(socket)):
+                request = cells[socket.instance + f"plug_request_ff_{bit}"]
+                anchor = cells[socket.instance + f"request_route_ff_{bit}"]
+                anchor["connections"]["DATAIN"] = request["connections"]["Q"]
         count = len(cells)
         cells["machine.cpu.state"] = {"type": "MISTRAL_FF",
                                       "attributes": {"NEXTPNR_BEL": "MISTRAL_FF.10.10.2"}}

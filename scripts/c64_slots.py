@@ -71,11 +71,26 @@ def clock_anchor_bels(socket: Socket) -> list[str]:
             [f'MISTRAL_FF.{COLUMN + 4}.{row}.56' for row in rows28])
 
 
+def request_route_anchor_bels(socket: Socket) -> list[str]:
+    """Keep a physical route from each I/O socket request into its region.
+
+    The scaffold removes these sinks before placing a card. Their frozen
+    signal paths remain available to that same request net, including the
+    cross-column muxes outside the card's CRAM fence.
+    """
+    if socket.slot != 2:
+        return []
+    return [f'MISTRAL_FF.{COLUMN + 1}.{socket.first_row + bit // 20}.{_z(bit % 20)}'
+            for bit in range(REQUEST_BITS)]
+
+
 def boundary_bels(socket: Socket) -> dict[str, str]:
     """Cell name (without instance prefix) to pinned BEL."""
     base = socket.first_row
     result = {f'clock_coverage_ff_{index}': bel
               for index, bel in enumerate(clock_anchor_bels(socket))}
+    result.update({f'request_route_ff_{index}': bel
+                   for index, bel in enumerate(request_route_anchor_bels(socket))})
     for bit in range(REQUEST_BITS):
         row, index = (base, bit) if bit < 20 else (base + 1, bit - 20)
         result[f'plug_request_ff_{bit}'] = f'MISTRAL_FF.{COLUMN}.{row}.{_z(index)}'
@@ -92,7 +107,9 @@ def socket_rtl() -> str:
 // flip-flops in the first three LABs of column 24 of its placement rectangle,
 // plus one clock-coverage flip-flop per socket row in columns 24 and 28 so
 // the frozen shell routes both horizontal clock segments into every socket
-// row. A vacant socket's response registers clock in zero. Simulation uses
+// row. The I/O socket also pins request-route sinks inside its rectangle so
+// the shell routes each request across the CRAM boundary. Those sinks are
+// removed from the card scaffold. A vacant socket clocks in zero. Simulation uses
 // plain registers with the same latency.
 // Generated from the socket table in scripts/c64_slots.py; do not edit.
 `include "c64_bus.vh"''']
@@ -123,6 +140,12 @@ module c64_slot_socket{socket.slot} (
     (* keep *) wire [{len(clock_anchor_bels(socket)) - 1}:0] clock_coverage_unused;''')
         for index, bel in enumerate(clock_anchor_bels(socket)):
             out.append(f'    `C64_SOCKET_FF(clock_coverage_ff_{index}, "{bel}", 1\'b0, clock_coverage_unused[{index}])')
+        anchors = request_route_anchor_bels(socket)
+        if anchors:
+            out.append(f"    (* keep *) wire [{len(anchors) - 1}:0] request_route_unused;")
+            for index, bel in enumerate(anchors):
+                out.append(f'    `C64_SOCKET_FF(request_route_ff_{index}, "{bel}", '
+                           f'plug_request[{index}], request_route_unused[{index}])')
         for bit in range(REQUEST_BITS):
             out.append(f'    `C64_SOCKET_FF(plug_request_ff_{bit}, "{bels[f"plug_request_ff_{bit}"]}", '
                        f'request[{bit}], plug_request[{bit}])')

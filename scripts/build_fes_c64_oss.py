@@ -419,6 +419,21 @@ def validate_routed_shell(
                 (type(data[0]) is int and drivers.get(data[0]) == 1) or
                 (type(data[0]) is str and data[0] in ("0", "1"))):
             raise BuildError(f"slot boundary data input has no unique driver: {name}")
+    # The I/O socket's spare sinks reserve a path from each request FF into
+    # the card region. A pinned but unrelated sink would not reserve it.
+    for socket in c64_slots.SOCKETS:
+        for bit, _bel in enumerate(c64_slots.request_route_anchor_bels(socket)):
+            request = cells[socket.instance + f"plug_request_ff_{bit}"]
+            anchor_name = socket.instance + f"request_route_ff_{bit}"
+            anchor = cells[anchor_name]
+            source = request.get("connections", {}).get("Q")
+            buffer_name = anchor_name + "$ROUTETHRU"
+            if buffer_name in route_through:
+                destination = cells[buffer_name].get("connections", {}).get("A")
+            else:
+                destination = anchor.get("connections", {}).get("DATAIN")
+            if not isinstance(source, list) or len(source) != 1 or source != destination:
+                raise BuildError(f"slot request route anchor is disconnected: {anchor_name}")
     allowed = set(expected) | route_through
     for name, cell in cells.items():
         bel = cell.get("attributes", {}).get("NEXTPNR_BEL", "") if isinstance(cell, dict) else ""

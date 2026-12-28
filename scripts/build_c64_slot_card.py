@@ -134,7 +134,8 @@ def prepare_scaffold(source: bytes, slot: int) -> bytes:
         cells[f"plug_addr_ff_{bit}"] = cells.pop(f"{target.instance}plug_request_ff_{bit}")
     for bit in range(c64_slots.RESPONSE_BITS):
         cells[f"plug_rdata_ff_{bit}"] = cells.pop(f"{target.instance}plug_response_ff_{bit}")
-    for name in [n for n in cells if n.startswith(f"{target.instance}clock_coverage_ff_")]:
+    for name in [n for n in cells if n.startswith((f"{target.instance}clock_coverage_ff_",
+                                                  f"{target.instance}request_route_ff_"))]:
         del cells[name]
     return (json.dumps(design, separators=(",", ":")) + "\n").encode()
 
