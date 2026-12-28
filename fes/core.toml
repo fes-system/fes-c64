@@ -4,6 +4,7 @@
 # scripts/ci_simulations.py; both read them from here.
 version = 1
 family = "c64"
+fes_ref = "f33a27d43ca43cdd68d524eef60374822995996a"
 cores = ["fes.c64"]
 # DE25 HDMI+PR shell personas this family supplies (paths from sources/misteross).
 hdmi_pr_personas = ["boards/de25nano/c64/hdmi_pr_persona/persona_c64.py"]
