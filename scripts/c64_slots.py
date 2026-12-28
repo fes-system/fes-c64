@@ -74,8 +74,8 @@ def clock_anchor_bels(socket: Socket) -> list[str]:
 def request_route_anchor_bels(socket: Socket) -> list[str]:
     """Keep a physical route from each I/O socket request into its region.
 
-    The scaffold removes these sinks before placing a card. Their frozen
-    signal paths remain available to that same request net, including the
+    The scaffold retains these sinks while placing a card, keeping their
+    frozen signal paths available to the same request net across the
     cross-column muxes outside the card's CRAM fence.
     """
     if socket.slot != 2:

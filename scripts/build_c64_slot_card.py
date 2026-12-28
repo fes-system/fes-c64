@@ -134,8 +134,7 @@ def prepare_scaffold(source: bytes, slot: int) -> bytes:
         cells[f"plug_addr_ff_{bit}"] = cells.pop(f"{target.instance}plug_request_ff_{bit}")
     for bit in range(c64_slots.RESPONSE_BITS):
         cells[f"plug_rdata_ff_{bit}"] = cells.pop(f"{target.instance}plug_response_ff_{bit}")
-    for name in [n for n in cells if n.startswith((f"{target.instance}clock_coverage_ff_",
-                                                  f"{target.instance}request_route_ff_"))]:
+    for name in [n for n in cells if n.startswith(f"{target.instance}clock_coverage_ff_")]:
         del cells[name]
     return (json.dumps(design, separators=(",", ":")) + "\n").encode()
 
@@ -177,6 +176,42 @@ def validate_cart_timing(timing: dict) -> dict:
 
 CARD_CLOCK_PORTS = {"MISTRAL_FF": ("CLK",), "MISTRAL_M10K": ("CLK1", "CLK2"),
                     "MISTRAL_M10K_TDP": ("CLK1", "CLK2")}
+
+
+def validate_request_route_anchors(routed: dict, slot: int) -> None:
+    """The card must leave every reserved shell request path connected."""
+    top = routed["modules"]["top"]
+    cells = top["cells"]
+    clock = top["netnames"][SLOT_CLOCK]["bits"]
+    if not isinstance(clock, list) or len(clock) != 1 or type(clock[0]) is not int:
+        raise ValueError("card changed the shell socket clock")
+    for socket in c64_slots.SOCKETS:
+        boundary = c64_slots.boundary_bels(socket)
+        for bit, bel in enumerate(c64_slots.request_route_anchor_bels(socket)):
+            name = socket.instance + f"request_route_ff_{bit}"
+            anchor = cells.get(name, {})
+            request_name = (f"plug_addr_ff_{bit}" if socket.slot == slot else
+                            socket.instance + f"plug_request_ff_{bit}")
+            request = cells.get(request_name, {})
+            source = request.get("connections", {}).get("Q")
+            pins = anchor.get("connections", {})
+            if (anchor.get("type") != "MISTRAL_FF" or
+                    anchor.get("attributes", {}).get("NEXTPNR_BEL") != bel or
+                    request.get("type") != "MISTRAL_FF" or
+                    request.get("attributes", {}).get("NEXTPNR_BEL") != boundary[f"plug_request_ff_{bit}"] or
+                    pins.get("CLK") != clock or not isinstance(source, list) or len(source) != 1 or
+                    type(source[0]) is not int or not isinstance(pins.get("DATAIN"), list) or
+                    len(pins["DATAIN"]) != 1 or type(pins["DATAIN"][0]) is not int):
+                raise ValueError(f"card changed shell request anchor: {name}")
+            buffer = cells.get(name + "$ROUTETHRU")
+            if buffer is None:
+                connected = pins.get("DATAIN") == source
+            else:
+                bpins = buffer.get("connections", {})
+                connected = (buffer.get("type") == "MISTRAL_BUF" and bpins.get("A") == source and
+                             bpins.get("Q") == pins.get("DATAIN"))
+            if not connected:
+                raise ValueError(f"card disconnected shell request anchor: {name}")
 
 
 def validate_cart_clocks(routed: dict, *, allow_combinational: bool = False) -> int:
@@ -373,8 +408,9 @@ def build(root: Path, shell: Path, package_path: Path, slot: int, card: str, gpu
         raise ValueError("card route log does not prove a complete routed design")
     _require_gpu_backend(route_text, backend)
     achieved = validate_cart_timing(json.loads((output / "timing.json").read_text()))
-    validate_cart_clocks(json.loads((output / "cart-routed.json").read_text()),
-                         allow_combinational=card == "probe" and slot == 1)
+    routed = json.loads((output / "cart-routed.json").read_text())
+    validate_cart_clocks(routed, allow_combinational=card == "probe" and slot == 1)
+    validate_request_route_anchors(routed, slot)
     if (output / "scaffold.json").read_bytes() != scaffold or (output / "cart.qsf").read_bytes() != qsf:
         raise ValueError("card scaffold or placement constraints changed during build")
     cart = (output / "cart.rbf").read_bytes()

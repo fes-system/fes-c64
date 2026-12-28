@@ -36,7 +36,12 @@ def frozen_shell() -> dict:
     for socket in c64_slots.SOCKETS:
         for name, bel in c64_slots.boundary_bels(socket).items():
             cells[socket.instance + name] = {"type": "MISTRAL_FF", "attributes": {"NEXTPNR_BEL": bel}}
-    netnames = {"system_clock.pll_outclk_1": {"bits": [20]}, "system_clock.clocks[1]": {"bits": [21]}}
+        for bit, _bel in enumerate(c64_slots.request_route_anchor_bels(socket)):
+            cells[socket.instance + f"plug_request_ff_{bit}"]["connections"] = {"Q": [1000 + bit]}
+            cells[socket.instance + f"request_route_ff_{bit}"]["connections"] = {
+                "DATAIN": [1000 + bit], "CLK": [10]}
+    netnames = {"system_clock.pll_outclk_1": {"bits": [20]}, "system_clock.clocks[1]": {"bits": [21]},
+                card.SLOT_CLOCK: {"bits": [10]}}
     return {"modules": {"top": {"cells": cells, "netnames": netnames}}}
 
 
@@ -118,16 +123,38 @@ class C64SlotCardTests(unittest.TestCase):
         pins = json.loads(bytes.fromhex(pll["attributes"]["FES_PINMAP_V1"]).decode())["pins"]
         self.assertNotIn("outclk[0]", pins)
 
-    def test_scaffold_removes_only_the_selected_request_route_anchors(self) -> None:
+    def test_scaffold_keeps_request_route_anchors_for_either_slot(self) -> None:
         source = frozen_shell()
         cells = source["modules"]["top"]["cells"]
         cells["slot2.request_route_ff_0$ROUTETHRU"] = {"type": "MISTRAL_BUF"}
-        socket1 = json.loads(card.prepare_scaffold(json.dumps(source).encode(), 1))["modules"]["top"]["cells"]
-        self.assertIn("slot2.request_route_ff_0", socket1)
-        self.assertIn("slot2.request_route_ff_0$ROUTETHRU", socket1)
-        socket2 = json.loads(card.prepare_scaffold(json.dumps(source).encode(), 2))["modules"]["top"]["cells"]
-        self.assertFalse([n for n in socket2 if n.startswith("slot2.request_route_ff_")])
-        self.assertEqual(socket2["plug_addr_ff_0"]["attributes"]["NEXTPNR_BEL"], "MISTRAL_FF.24.21.2")
+        expected = {name: cell for name, cell in cells.items() if name.startswith("slot2.request_route_ff_")}
+        for slot in (1, 2):
+            with self.subTest(slot=slot):
+                result = json.loads(card.prepare_scaffold(json.dumps(source).encode(), slot))["modules"]["top"]["cells"]
+                self.assertEqual({name: result[name] for name in expected}, expected)
+
+    def test_routed_card_requires_connected_clocked_request_anchors(self) -> None:
+        source = frozen_shell()
+        top = source["modules"]["top"]
+        top["netnames"][card.SLOT_CLOCK] = {"bits": [90]}
+        for bit in range(c64_slots.REQUEST_BITS):
+            top["cells"][f"slot2.plug_request_ff_{bit}"]["connections"] = {"Q": [1000 + bit]}
+            top["cells"][f"slot2.request_route_ff_{bit}"]["connections"] = {
+                "DATAIN": [1000 + bit], "CLK": [90]}
+        top["cells"]["slot2.request_route_ff_0$ROUTETHRU"] = {
+            "type": "MISTRAL_BUF", "connections": {"A": [1000], "Q": [2000]}}
+        top["cells"]["slot2.request_route_ff_0"]["connections"]["DATAIN"] = [2000]
+        for slot in (1, 2):
+            routed = json.loads(card.prepare_scaffold(json.dumps(source).encode(), slot))
+            card.validate_request_route_anchors(routed, slot)
+            for name, port, value in (("slot2.request_route_ff_0", "CLK", [91]),
+                                      ("slot2.request_route_ff_0", "DATAIN", []),
+                                      ("slot2.request_route_ff_0$ROUTETHRU", "A", [999]),
+                                      ("slot2.request_route_ff_0$ROUTETHRU", "Q", [999])):
+                broken = json.loads(json.dumps(routed))
+                broken["modules"]["top"]["cells"][name]["connections"][port] = value
+                with self.subTest(slot=slot, name=name, port=port), self.assertRaises(ValueError):
+                    card.validate_request_route_anchors(broken, slot)
 
     def test_scaffold_rejects_moved_boundaries_and_unknown_slots(self) -> None:
         moved = frozen_shell()
@@ -290,9 +317,9 @@ class CardBuildFixture:
             output = Path(command[command.index("--rbf") + 1]).parent
             (output / "cart.rbf").write_bytes(b"placed-card")
             (output / "timing.json").write_text(json.dumps(good_timing()))
-            routed = {"modules": {"top": {
-                "cells": {"fes_cart$probe": {"type": "MISTRAL_LUT", "connections": {}}},
-                "netnames": {card.SLOT_CLOCK: {"bits": [10]}}}}}
+            routed = json.loads(card.prepare_scaffold((self.shell / "routed.json").read_bytes(), 1))
+            routed["modules"]["top"]["cells"]["fes_cart$probe"] = {
+                "type": "MISTRAL_LUT", "connections": {}}
             (output / "cart-routed.json").write_text(json.dumps(routed))
             log.write_text(self.route_text)
 
