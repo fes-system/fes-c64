@@ -12,4 +12,4 @@ permissions:
 
 jobs:
   fes:
-    uses: fes-system/fes/.github/workflows/core-ci.yml@FES_COMMIT
+    uses: fes-system/fes/.github/workflows/core-ci.yml@ba1646dd5eaa3ac80805ed23afe9819ce7d6ec48
