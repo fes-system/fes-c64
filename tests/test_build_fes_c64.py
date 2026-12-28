@@ -148,7 +148,8 @@ class BuildFesC64Tests(unittest.TestCase):
         self.assertEqual(c64_slots.request_route_anchor_bels(c64_slots.SOCKETS[0]), [])
         design = self._routed()
         producer.validate_routed_shell(design)
-        design["modules"]["top"]["cells"]["slot2.request_route_ff_0"]["connections"]["DATAIN"] = [999999]
+        cells = design["modules"]["top"]["cells"]
+        cells["slot2.request_route_ff_0"]["connections"]["DATAIN"] = cells["slot2.plug_request_ff_1"]["connections"]["Q"]
         with self.assertRaisesRegex(BuildError, "slot request route anchor is disconnected"):
             producer.validate_routed_shell(design)
 
