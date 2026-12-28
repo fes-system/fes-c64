@@ -1,10 +1,8 @@
 # The C64 family's contract with fes (ADR 0013, docs/native-core-repos.md).
-# In-tree until fes-system/fes-c64 exists, so it has no fes_ref. Its recipes
-# left config/core-recipes.toml and its simulations left
-# scripts/ci_simulations.py; both read them from here.
+# fes builds this family at fes_ref, the first fes commit without its own copy.
 version = 1
 family = "c64"
-fes_ref = "f33a27d43ca43cdd68d524eef60374822995996a"
+fes_ref = "7d68010d11c8de1f9cbd78fd86639971a88f8c55"
 cores = ["fes.c64"]
 # DE25 HDMI+PR shell personas this family supplies (paths from sources/misteross).
 hdmi_pr_personas = ["boards/de25nano/c64/hdmi_pr_persona/persona_c64.py"]
