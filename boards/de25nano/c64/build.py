@@ -44,7 +44,9 @@ MACHINE_FILES = ("c64_vic_graphics_pixels.sv", "c64_vic_sprite_pixels.sv",
                  "c64_bus.vh", "c64_timing.vh", "c64_sid_combined_waves.vh", "c64_sid_8580_waves.vh",
                  "c64_sid_8580_tables.vh", "c64_sid_svf_tables.vh")
 CPU_FILES = ("cpu6502.v", "cpu6502_alu.v")
-OWN_FILES = ("fes_c64_core.v", "fes_c64_firmware_rom.v", "fes_media_sdram.v")
+OWN_FILES = ("fes_c64_core.v", "fes_c64_firmware_rom.v")
+# Shared with other DE25 machines; fes keeps it in shared-rtl.
+SHARED_FILES = ("fes_media_sdram.v",)
 WINDOW_SHARED_FILES = ("fes_de25_hps_window_capture.v", "fes_de25_raw_capture_dyn.v", "fes_de25_pcm_capture.v")
 COMMON_FILES = ("derive.py", "build.py")
 
@@ -59,7 +61,7 @@ SOURCES = (
     {BOARD + "c64/" + name
      for name in ("fes_de25_c64_standard.v", "fes_de25_c64_standard_hw.tcl",
                   "c64-clocks.sdc", "signoff_bases.py")} |
-    {BOARD + "shared-rtl/" + name for name in WINDOW_SHARED_FILES} |
+    {BOARD + "shared-rtl/" + name for name in WINDOW_SHARED_FILES + SHARED_FILES} |
     {
         BOARD + "shared-rtl/fes_de25_hps_window_control.v",
         BOARD + "shared-rtl/generated/fes_de25_hps_window.vh",
@@ -84,7 +86,7 @@ def component_files(sources):
     files, derived = {}, {}
     for name in ("fes_de25_c64_standard.v", "fes_de25_c64_standard_hw.tcl"):
         files[name] = sources[BOARD + "c64/" + name]
-    for name in WINDOW_SHARED_FILES:
+    for name in WINDOW_SHARED_FILES + SHARED_FILES:
         files[name] = sources[BOARD + "shared-rtl/" + name]
     files["fes_de25_hps_window_control.v"] = sources[BOARD + "shared-rtl/fes_de25_hps_window_control.v"]
     files["fes_hps_ddr_guard.v"] = sources[COMMON + "rtl/fes_hps_ddr_guard.v"]
