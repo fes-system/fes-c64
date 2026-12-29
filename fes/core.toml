@@ -1,8 +1,8 @@
 # The C64 family's contract with fes (ADR 0013, docs/native-core-repos.md).
-# fes builds this family at fes_ref, the first fes commit without its own copy.
+# fes builds this family at the reviewed fes_ref.
 version = 1
 family = "c64"
-fes_ref = "11e606df91484785f32dfb87eb4c09e5d520ac3c"
+fes_ref = "b6b3a912f52acf47289c357b664fcea78861bf75"
 cores = ["fes.c64"]
 # DE25 HDMI+PR shell personas this family supplies (paths from sources/misteross).
 hdmi_pr_personas = ["boards/de25nano/c64/hdmi_pr_persona/persona_c64.py"]
