@@ -20,10 +20,10 @@ ROOT = Path(__file__).resolve().parents[1]
 FES = ROOT.parents[1]
 
 FAMILY = "sources/misteross/cores/fes-c64/fes/core.toml"
-LOCK_SHA256 = "445890cf747cc36a028418353f972f417620c82d99800646fe8b2b1484898b30"
-RECIPE_SHA256, ARGV_SHA256 = ("e1aa288fd4e93210f1297adc09a8ff3ef90820e1b7e0feafef1f699535333192",
-                              "86b9d7ef13b01b2ff5c1f2cc2e979d117e8e1470aeaf88ce85483163048b6134")
-ARGV_MATRIX_SHA256 = "ed1c7847679e3d9d18654e7e32892c2e585cc1317dd058a865668bb8860223f1"
+LOCK_SHA256 = "ed100d5bfdbcea7d2dd85494f3d71570c32900abe13db7804a9b3a0c3cc2ac3a"
+RECIPE_SHA256, ARGV_SHA256 = ("7317b2660f68c16673ffbf1e83149c0de83f338bbb658826671dc5ce6e5f09d0",
+                              "c2e4c7f95f2446a45d13cefa0d82d878caeebd11158a2f0117a276af5ba55843")
+ARGV_MATRIX_SHA256 = "07b695c4e8ae689f23ec6bf0acbea36ace49909e556e361ead96df6fdeadd186"
 
 
 class C64FamilyTest(unittest.TestCase):
@@ -61,9 +61,11 @@ class C64FamilyTest(unittest.TestCase):
         self.assertIn(" sim-fes-c64-joyports ", group + " ")
 
     def test_pnr_recipe_lock_and_argv_goldens(self):
-        test_pnr_recipes.check_lock(self, self.rows()["de10-nano"], LOCK_SHA256)
+        test_pnr_recipes.check_lock(self, self.rows()["de10-nano"], LOCK_SHA256, option_count=134)
         test_pnr_recipes.check_goldens(self, "fes.c64", RECIPE_SHA256, ARGV_SHA256, ARGV_MATRIX_SHA256)
-        self.assertEqual(pnr_recipe.recipe_for("fes.c64")["backend"], "HIP")
+        recipe = pnr_recipe.recipe_for("fes.c64")
+        self.assertEqual(recipe["backend"], "HIP")
+        self.assertFalse(recipe["timing_allow_fail"])
 
 
 

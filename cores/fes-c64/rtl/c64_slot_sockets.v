@@ -4,7 +4,9 @@
 // flip-flops in the first three LABs of column 24 of its placement rectangle,
 // plus one clock-coverage flip-flop per socket row in columns 24 and 28 so
 // the frozen shell routes both horizontal clock segments into every socket
-// row. A vacant socket's response registers clock in zero. Simulation uses
+// row. The I/O socket also pins request-route sinks inside its rectangle so
+// the shell routes each request across the CRAM boundary. Those sinks are
+// removed from the card scaffold. A vacant socket clocks in zero. Simulation uses
 // plain registers with the same latency.
 // Generated from the socket table in scripts/c64_slots.py; do not edit.
 `include "c64_bus.vh"
@@ -183,6 +185,39 @@ module c64_slot_socket2 (
     `C64_SOCKET_FF(clock_coverage_ff_30, "MISTRAL_FF.28.36.56", 1'b0, clock_coverage_unused[30])
     `C64_SOCKET_FF(clock_coverage_ff_31, "MISTRAL_FF.28.37.56", 1'b0, clock_coverage_unused[31])
     `C64_SOCKET_FF(clock_coverage_ff_32, "MISTRAL_FF.28.38.56", 1'b0, clock_coverage_unused[32])
+    (* keep *) wire [31:0] request_route_unused;
+    `C64_SOCKET_FF(request_route_ff_0, "MISTRAL_FF.25.21.2", plug_request[0], request_route_unused[0])
+    `C64_SOCKET_FF(request_route_ff_1, "MISTRAL_FF.25.21.4", plug_request[1], request_route_unused[1])
+    `C64_SOCKET_FF(request_route_ff_2, "MISTRAL_FF.25.21.8", plug_request[2], request_route_unused[2])
+    `C64_SOCKET_FF(request_route_ff_3, "MISTRAL_FF.25.21.10", plug_request[3], request_route_unused[3])
+    `C64_SOCKET_FF(request_route_ff_4, "MISTRAL_FF.25.21.14", plug_request[4], request_route_unused[4])
+    `C64_SOCKET_FF(request_route_ff_5, "MISTRAL_FF.25.21.16", plug_request[5], request_route_unused[5])
+    `C64_SOCKET_FF(request_route_ff_6, "MISTRAL_FF.25.21.20", plug_request[6], request_route_unused[6])
+    `C64_SOCKET_FF(request_route_ff_7, "MISTRAL_FF.25.21.22", plug_request[7], request_route_unused[7])
+    `C64_SOCKET_FF(request_route_ff_8, "MISTRAL_FF.25.21.26", plug_request[8], request_route_unused[8])
+    `C64_SOCKET_FF(request_route_ff_9, "MISTRAL_FF.25.21.28", plug_request[9], request_route_unused[9])
+    `C64_SOCKET_FF(request_route_ff_10, "MISTRAL_FF.25.21.32", plug_request[10], request_route_unused[10])
+    `C64_SOCKET_FF(request_route_ff_11, "MISTRAL_FF.25.21.34", plug_request[11], request_route_unused[11])
+    `C64_SOCKET_FF(request_route_ff_12, "MISTRAL_FF.25.21.38", plug_request[12], request_route_unused[12])
+    `C64_SOCKET_FF(request_route_ff_13, "MISTRAL_FF.25.21.40", plug_request[13], request_route_unused[13])
+    `C64_SOCKET_FF(request_route_ff_14, "MISTRAL_FF.25.21.44", plug_request[14], request_route_unused[14])
+    `C64_SOCKET_FF(request_route_ff_15, "MISTRAL_FF.25.21.46", plug_request[15], request_route_unused[15])
+    `C64_SOCKET_FF(request_route_ff_16, "MISTRAL_FF.25.21.50", plug_request[16], request_route_unused[16])
+    `C64_SOCKET_FF(request_route_ff_17, "MISTRAL_FF.25.21.52", plug_request[17], request_route_unused[17])
+    `C64_SOCKET_FF(request_route_ff_18, "MISTRAL_FF.25.21.56", plug_request[18], request_route_unused[18])
+    `C64_SOCKET_FF(request_route_ff_19, "MISTRAL_FF.25.21.58", plug_request[19], request_route_unused[19])
+    `C64_SOCKET_FF(request_route_ff_20, "MISTRAL_FF.25.22.2", plug_request[20], request_route_unused[20])
+    `C64_SOCKET_FF(request_route_ff_21, "MISTRAL_FF.25.22.4", plug_request[21], request_route_unused[21])
+    `C64_SOCKET_FF(request_route_ff_22, "MISTRAL_FF.25.22.8", plug_request[22], request_route_unused[22])
+    `C64_SOCKET_FF(request_route_ff_23, "MISTRAL_FF.25.22.10", plug_request[23], request_route_unused[23])
+    `C64_SOCKET_FF(request_route_ff_24, "MISTRAL_FF.25.22.14", plug_request[24], request_route_unused[24])
+    `C64_SOCKET_FF(request_route_ff_25, "MISTRAL_FF.25.22.16", plug_request[25], request_route_unused[25])
+    `C64_SOCKET_FF(request_route_ff_26, "MISTRAL_FF.25.22.20", plug_request[26], request_route_unused[26])
+    `C64_SOCKET_FF(request_route_ff_27, "MISTRAL_FF.25.22.22", plug_request[27], request_route_unused[27])
+    `C64_SOCKET_FF(request_route_ff_28, "MISTRAL_FF.25.22.26", plug_request[28], request_route_unused[28])
+    `C64_SOCKET_FF(request_route_ff_29, "MISTRAL_FF.25.22.28", plug_request[29], request_route_unused[29])
+    `C64_SOCKET_FF(request_route_ff_30, "MISTRAL_FF.25.22.32", plug_request[30], request_route_unused[30])
+    `C64_SOCKET_FF(request_route_ff_31, "MISTRAL_FF.25.22.34", plug_request[31], request_route_unused[31])
     `C64_SOCKET_FF(plug_request_ff_0, "MISTRAL_FF.24.21.2", request[0], plug_request[0])
     `C64_SOCKET_FF(plug_request_ff_1, "MISTRAL_FF.24.21.4", request[1], plug_request[1])
     `C64_SOCKET_FF(plug_request_ff_2, "MISTRAL_FF.24.21.8", request[2], plug_request[2])
