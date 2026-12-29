@@ -16,8 +16,11 @@ SOURCES = {
         'e908ff30afeec9e1ea0fc51a7c85afe8d8a572b81a1604c1dde09e859ed695bf',
     'boards/de25nano/scanout/fes_de25_min_scanout.v':
         'fdf4fb6ff0914e6f2d8039e32c936111b51b7c9099cb4b0151e3f8ef9e620222',
+    # FES #1627 replaced the divided I2C controller with 50 MHz logic and
+    # removed its now-nonexistent generated clock. All reviewed C64 crossing
+    # bounds remain unchanged; a new package still requires timing and seal.
     'boards/de25nano/scanout/clocks_min.sdc':
-        '1f91823522dbe396ca2090de205347a54a1dc11dcfdb07568779b45a47844adb',
+        '536df4b2c4d24e82711a08d34d13705996ebc11589eede9a3d5fe2309b988daa',
 }
 TOGGLE_ASSIGNMENT = ()
 
