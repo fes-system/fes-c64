@@ -45,7 +45,7 @@ def source_roots() -> set[str]:
     return {
         "boards/de25nano/c64/hdmi_pr_persona",
         "boards/de25nano/c64/derive.py",
-        "boards/de25nano/pc386/derive.py",
+        "boards/de25nano/machine/window_guard.py",
         "boards/de25nano/shared-rtl/fes_computer_mailbox.v",
         "boards/de25nano/shared-rtl/fes_firmware_upload.v",
         "boards/de25nano/shared-rtl/fes_de25_raw_capture.v",
@@ -88,8 +88,8 @@ def stage_sources(project: Path, output: Path) -> str:
     (dst / "c64_vic.v").write_bytes(derived_vic)
     derived_lookup, _ = c64_derive.retarget_sid_lookup((c64_rtl / "c64_sid_8580_lookup.sv").read_bytes())
     (dst / "c64_sid_8580_lookup.sv").write_bytes(derived_lookup)
-    pc386_derive = load(BOARD / "pc386/derive.py", "explore_pc386_derive")
-    guard_derived, _ = pc386_derive.retarget_window_guard(
+    window = load(BOARD / "machine/window_guard.py", "explore_window_guard")
+    guard_derived, _ = window.retarget_window_guard(
         (ROOT / "sources/misteross/cores/fes-common/rtl/fes_hps_ddr_guard.v").read_bytes()
     )
     (dst / "fes_hps_ddr_guard.v").write_bytes(guard_derived)
