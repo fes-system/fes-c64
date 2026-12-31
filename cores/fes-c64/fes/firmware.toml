@@ -26,3 +26,23 @@ licence = "GPL-3.0-or-later AND MIT"
 licence_name = "GNU GPL v3 or later and MIT"
 licence_files = ["../../LICENSE", "cores/fes-c64/openrom/LICENSE.microsoft", "cores/fes-c64/openrom/LICENSE.fes"]
 notice = "FES system ROM, character set and 1541 DOS with a port of Microsoft 6502 BASIC. Disk saves and program tapes need a compatible drive or cassette transport. BASIC copyright (c) Microsoft Corporation. FES font and assembler copyright (c) 2026 FES contributors. Programs that rely on private ROM routines or custom disk loaders may need original firmware."
+
+# A separate template: users make their own writable notebook copy.
+[[disk]]
+id = "field-notes-64"
+name = "Field Notes 64"
+version = "1.0"
+core_id = "fes.c64"
+file = "NOTES.d64"
+size = 174848
+builder = "scripts/build_c64_field_notes.py"
+sources = [
+    "cores/fes-c64/openrom/examples/NOTES.bas",
+    "scripts/c64_basic_media.py",
+    "scripts/build_c64_field_notes.py",
+    "../../LICENSE",
+]
+licence = "GPL-3.0-or-later"
+licence_name = "GNU GPL v3 or later"
+licence_files = ["../../LICENSE"]
+notice = "A BASIC notebook with eight page slots. In Your disks, make a Field Notes 64 disk. Start it and press Shift+Escape at READY. Use W to write and R to read a page."

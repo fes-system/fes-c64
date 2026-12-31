@@ -74,7 +74,7 @@ import json, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1] + "/scripts")
 import bundled_firmware as fw
-entry, = [e for e in fw.family_firmware(sys.argv[1]) if e["core_id"] == "fes.c64"]
+entry, = [e for e in fw.family_firmware(sys.argv[1]) if e["core_id"] == "fes.c64" and e["kind"] == "firmware"]
 if sys.argv[2] == "entry":
     print(json.dumps(dict(entry, files=fw.open_rom_files(entry, sys.argv[1]), github_raw=fw.GITHUB_RAW)))
 elif sys.argv[2] == "image":

@@ -40,6 +40,16 @@ first program. Type `RUN` for a BASIC program or follow the author's
 start instructions for machine code. Shift+RUN/STOP types the first-file
 load and queues `RUN`.
 
+Try [BASIC Lab](examples/README.md) for a menu and editable programs. From
+the family checkout, build it with:
+
+```sh
+python3 scripts/c64_basic_media.py --lab basic-lab.d64
+```
+
+Start the disk with Shift+Escape and choose **4** for Field Notes 64. Use
+**W** to save a page and **R** to read it on a writable disk.
+
 ## What runs
 
 The computer boots directly to a tokenizing interpreter with 38,911 BASIC
