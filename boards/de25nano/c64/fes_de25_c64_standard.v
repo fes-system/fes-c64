@@ -327,6 +327,7 @@ module fes_de25_c64_standard #(
         .line_data(cap_line_data), .frame_done(cap_frame_done),
         .frame_width(10'd384), .frame_height(raw_ntsc ? 10'd247 : 10'd272),
         .frame_beats(5'd24), .frame_meta(raw_ntsc), .active_meta(frame_ntsc),
+        .frame_interlaced(1'b0), .frame_field(1'b0),
         .pal_beat(pal_beat), .pal_data(pal_data),
         .beacon_valid(beacon_valid), .beacon_word(beacon_word),
         .clocks(machine_clocks),

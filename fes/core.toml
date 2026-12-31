@@ -2,7 +2,7 @@
 # fes builds this family at the reviewed fes_ref.
 version = 1
 family = "c64"
-fes_ref = "40696e4b8372d61ef963e14649ed1e20e318fdab"
+fes_ref = "0d0eab475ec4e10ed22156e33f30238b2ff08b40"
 cores = ["fes.c64"]
 # DE25 HDMI+PR shell personas this family supplies (paths from sources/misteross).
 hdmi_pr_personas = ["boards/de25nano/c64/hdmi_pr_persona/persona_c64.py"]
